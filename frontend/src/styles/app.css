@@ -1831,11 +1831,20 @@
     transition:background .2s ease,color .2s ease,box-shadow .2s ease;}
   .stp-seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(12,16,28,.10);}
 
-  .stp-mrow{display:flex;align-items:center;gap:2px;padding:16px 0 12px;}
-  .stp-nav{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--g2);}
-  .stp-nav svg{width:17px;height:17px;}
-  .stp-mtxt{flex:0 0 167px;width:167px;text-align:center;white-space:nowrap;font-size:19px;font-weight:600;letter-spacing:-0.02em;padding:0 4px;font-variant-numeric:tabular-nums;}
-  .stp-range{display:flex;align-items:center;gap:2px;}
+  .stp-mrow{display:flex;align-items:center;gap:8px;padding:16px 0 12px;}
+  .stp-nav{width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+    background:var(--card);color:var(--g3);
+    box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(12,16,28,.06);
+    transition:background .16s ease,transform .12s ease,opacity .16s ease;}
+  .stp-nav svg{width:16px;height:16px;}
+  .stp-nav:active{background:var(--card2);transform:scale(.94);}
+  .stp-mtxt{flex:0 0 186px;width:186px;text-align:center;white-space:nowrap;font-size:19px;font-weight:600;letter-spacing:-0.02em;padding:0 4px;}
+  .stp-range{display:flex;align-items:center;gap:8px;}
+  @media (max-width:619px){
+    .stp-nav{width:30px;height:30px;}
+    .stp-range{gap:4px;}
+    .stp-mtxt{flex-basis:168px;width:168px;font-size:18px;}
+  }
   .stp-crange{display:flex;align-items:center;gap:6px;}
   .stp-crange[hidden]{display:none;}
   .stp-cbtn{position:relative;display:inline-flex;align-items:center;height:34px;padding:0 11px;
@@ -1897,6 +1906,7 @@
   .stp-tabs{margin-left:auto;display:flex;gap:2px;padding:3px;border-radius:999px;background: var(--fill);}
   .stp-tabs button{height:28px;padding:0 13px;border-radius:999px;font-size:12.5px;color:var(--g3);}
   .stp-tabs button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(12,16,28,.09);}
+  @media (max-width:619px){ .stp-tabs button{padding:0 11px;} }
 
   .stp-kpi{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--card);border-radius:var(--r-card);
     padding:16px 0;box-shadow:var(--sh);}
