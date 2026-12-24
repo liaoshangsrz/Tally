@@ -91,13 +91,13 @@
         </div>
 
         <div class="stp-cats">
-          <div v-for="(c, i) in catRows" :key="c.name" class="stp-cat">
-            <div class="ic"><CatPic :src="`/icons/lv1_${c.icon}.webp`" :name="c.name" /></div>
-            <div class="nm">{{ c.name }}<em>{{ c.pct.toFixed(2) }}%</em><i v-if="c.budget" class="stp-cbz" :class="{ over: c.v > c.budget }">预算 ¥{{ sfmt(c.budget) }}</i></div>
-            <div class="amt">{{ '¥' + sfmt(c.v) }}</div>
-            <div class="bar"><i :style="{ width: Math.max(3, c.pct).toFixed(1) + '%', background: PAL[i % PAL.length] }"></i></div>
-            <div class="cnt">{{ c.cnt >= 99 ? '99+ 笔' : c.cnt + ' 笔' }}</div>
-          </div>
+          <button v-for="(c, i) in catRows" :key="c.name" type="button" class="stp-cat tap" @click="openCatSheet(c)">
+            <span class="ic"><CatPic :src="`/icons/lv1_${c.icon}.webp`" :name="c.name" /></span>
+            <span class="nm">{{ c.name }}<em>{{ c.pct.toFixed(2) }}%</em><i v-if="c.budget" class="stp-cbz" :class="{ over: c.v > c.budget }">预算 ¥{{ sfmt(c.budget) }}</i></span>
+            <span class="amt">{{ '¥' + sfmt(c.v) }}</span>
+            <span class="bar"><i :style="{ width: Math.max(3, c.pct).toFixed(1) + '%', background: PAL[i % PAL.length] }"></i></span>
+            <span class="cnt">{{ c.cnt >= 99 ? '99+ 笔' : c.cnt + ' 笔' }}</span>
+          </button>
           <div v-if="!catRows.length" class="stp-none">这个期间还没有记录</div>
         </div>
       </section>
@@ -179,18 +179,18 @@
           </div>
         </div>
         <div class="stp-rank">
-          <div v-for="(b, i) in rank" :key="b.id" class="stp-rk">
-            <div class="no" :class="{ top: i === 0, long: i >= 999 }">{{ i + 1 }}</div>
-            <div class="ic"><CatPic :sub-key="b.subKey || b.catKey || ''" :name="b.subName || b.catName || ''" /></div>
-            <div class="nm">
+          <button v-for="(b, i) in rank" :key="b.id" type="button" class="stp-rk" @click="openDetail(b)">
+            <span class="no" :class="{ top: i === 0, long: i >= 999 }">{{ i + 1 }}</span>
+            <span class="ic"><CatPic :sub-key="b.subKey || b.catKey || ''" :name="b.subName || b.catName || ''" /></span>
+            <span class="nm">
               <b>{{ b.catName }}</b>
               <em>{{ b.note }}</em>
-            </div>
-            <div class="amt">{{ '¥' + sfmt(Math.abs(Number(b.amount))) }}</div>
+            </span>
+            <span class="amt">{{ '¥' + sfmt(Math.abs(Number(b.amount))) }}</span>
             <svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 6l6 6-6 6" />
             </svg>
-          </div>
+          </button>
           <div v-if="!rank.length" class="stp-none">{{ rankMode === 'pay' ? '暂无支出' : '暂无收入' }}</div>
         </div>
         <button v-if="rankAll.length > 3" class="stp-more" :class="{ up: rankOpen }" @click="rankOpen = !rankOpen">
@@ -290,13 +290,59 @@
       </template>
       </template>
     </div>
+
+    <!-- 分类明细弹层：移动端贴底，桌面端居中浮起小卡片 -->
+    <div v-if="catSheet" class="stp-cwrap" @click.self="closeCatSheet">
+      <section class="stp-csheet" role="dialog" aria-modal="true" :aria-label="catSheet.name + '明细'">
+        <div class="stp-ctop">
+          <span class="stp-cico"><CatPic :src="`/icons/lv1_${catSheet.icon}.webp`" :name="catSheet.name" /></span>
+          <div class="stp-ctit">
+            <b>{{ catSheet.name }}</b>
+            <span>{{ periodText }} · {{ catSheet.cnt }} 笔</span>
+          </div>
+          <button type="button" class="stp-cx" title="关闭" aria-label="关闭" @click="closeCatSheet">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="stp-csum">
+          <div>
+            <span>{{ catSheet.type === 'pay' ? '支出合计' : '收入合计' }}</span>
+            <b :class="catSheet.type === 'pay' ? 'pay' : 'inc'">{{ '¥' + sfmt(catSheet.v) }}</b>
+          </div>
+          <div v-if="catSheet.budget">
+            <span>预算</span>
+            <b>{{ '¥' + sfmt(catSheet.budget) }}</b>
+          </div>
+        </div>
+
+        <div class="stp-clist">
+          <button v-for="b in catSheetRows" :key="b.id" type="button" class="stp-crow" @click="openDetail(b)">
+            <span class="stp-crow-ic"><CatPic :sub-key="b.subKey || b.catKey || ''" :name="b.subName || b.catName || ''" /></span>
+            <span class="stp-crow-main">
+              <span class="stp-crow-t">
+                <b>{{ b.subName || b.catName || '未分类' }}</b>
+                <em :class="{ in: b.amount > 0 }">{{ '¥' + sfmt(Math.abs(Number(b.amount))) }}</em>
+              </span>
+              <span class="stp-crow-s">{{ rowMeta(b) }}</span>
+            </span>
+            <svg class="stp-crow-cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+          <div v-if="!catSheetRows.length" class="stp-none">这个分类下没有条目</div>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <script setup>
 import CatPic from './CatPic.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { state, currentLedgerName, openBookSwitch, closePage, loadTags } from '../store/ledger'
+import { state, currentLedgerName, openBookSwitch, closePage, loadTags, openDetail } from '../store/ledger'
 import { pad2, todayStr } from '../utils/format'
 import { tagList } from '../utils/tags'
 import api from '../api'
@@ -328,6 +374,7 @@ const tagCat = ref('pay')
 const list = ref([])
 const swapping = ref(false)
 const ready = ref(false)
+const catSheet = ref(null)
 
 const pd = (s) => new Date(String(s).replace(/-/g, '/'))
 const dstr = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
@@ -409,6 +456,7 @@ watch(
     trend.value = 'pay'
     tab.value = 'overview'
     tagCat.value = 'pay'
+    catSheet.value = null
     loadTags().catch(() => {})
     load()
   }
@@ -417,6 +465,7 @@ watch(
 /* 本页内切账本：页面不卸载，就地换这一段数据，给一点淡出来做软着陆 */
 watch(() => state.currentLedger, async () => {
   if (state.page !== 'stat') return
+  catSheet.value = null
   swapping.value = true
   const t0 = performance.now()
   await load()
@@ -431,7 +480,11 @@ watch(rankMode, () => {
 
 watch([seg, anchor], () => {
   rankOpen.value = false
+  catSheet.value = null
   if (state.page === 'stat') load()
+})
+watch([tab, cat], () => {
+  catSheet.value = null
 })
 
 async function load() {
@@ -520,13 +573,14 @@ const catRows = computed(() => {
     const rest = arr.slice(5)
     const rs = rest.reduce((s, x) => s + x.v, 0)
     const rc = rest.reduce((s, x) => s + (cnt[x.name] || 0), 0)
-    arr = arr.slice(0, 5).concat([{ name: '其他', v: rs, cnt: rc, icon: 'qita_zhichu' }])
+    arr = arr.slice(0, 5).concat([{ name: '其他', v: rs, cnt: rc, icon: 'qita_zhichu', names: rest.map((x) => x.name) }])
   }
 
   return arr.map((x) => {
     const key = x.icon || agg.value.icon[x.name] || 'qita_zhichu'
     return {
       name: x.name,
+      names: x.names || [x.name],
       key,
       v: x.v,
       cnt: x.cnt !== undefined ? x.cnt : cnt[x.name] || 0,
@@ -916,6 +970,42 @@ const tableRows = computed(() => {
     }
   })
 })
+
+function openCatSheet(c) {
+  catSheet.value = { ...c, type: cat.value }
+}
+
+function closeCatSheet() {
+  catSheet.value = null
+}
+
+const catSheetRows = computed(() => {
+  const c = catSheet.value
+  if (!c) return []
+  const isPay = c.type === 'pay'
+  return list.value
+    .filter((b) => {
+      const v = Number(b.amount) || 0
+      if (isPay ? v >= 0 : v <= 0) return false
+      return c.names.includes(b.catName || '其他')
+    })
+    .slice()
+    .sort((a, b) =>
+      String(b.billDate || '').localeCompare(String(a.billDate || '')) ||
+      String(b.billTime || '').localeCompare(String(a.billTime || '')) ||
+      Number(b.id || 0) - Number(a.id || 0)
+    )
+})
+
+function rowMeta(b) {
+  const parts = []
+  if (b.note) parts.push(b.note)
+  if (b.account) parts.push(b.account)
+  const d = String(b.billDate || '').slice(5).replace('-', '.')
+  const t = String(b.billTime || '').slice(0, 5)
+  parts.push((d + ' ' + t).trim())
+  return parts.join(' · ')
+}
 
 function setSeg(k) {
   seg.value = k
