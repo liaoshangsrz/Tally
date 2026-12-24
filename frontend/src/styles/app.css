@@ -1834,7 +1834,7 @@
   .stp-mrow{display:flex;align-items:center;gap:2px;padding:16px 0 12px;}
   .stp-nav{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--g2);}
   .stp-nav svg{width:17px;height:17px;}
-  .stp-mtxt{font-size:19px;font-weight:600;letter-spacing:-0.02em;padding:0 4px;}
+  .stp-mtxt{flex:0 0 167px;width:167px;text-align:center;white-space:nowrap;font-size:19px;font-weight:600;letter-spacing:-0.02em;padding:0 4px;font-variant-numeric:tabular-nums;}
   .stp-range{display:flex;align-items:center;gap:2px;}
   .stp-crange{display:flex;align-items:center;gap:6px;}
   .stp-crange[hidden]{display:none;}
