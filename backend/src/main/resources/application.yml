@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ledger
+  profiles:
+    active: h2
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+  type-aliases-package: com.iooi.ledger.entity
+
+logging:
+  level:
+    com.iooi.ledger.mapper: info
+
+# 一句话记账：provider=llm 走火山方舟，任何异常都自动回落到 rule
+# 演示前建议把 key 挪到环境变量 ARK_API_KEY，别把明文推到公开仓库
+# model 要填带日期后缀的调用名；请求里已关掉思维链（thinking=disabled），实测 3.8s → 1.2s
+# 2.1-pro 额度已用尽、2.1-lite 额度也小，改用 Seed-Evolving：500 万 token 资源包，有效期到 2027-01-09
+ai:
+  provider: llm
+  ark:
+    api-key: ${ARK_API_KEY:}
+    model: doubao-seed-evolving
+    base-url: https://ark.cn-beijing.volces.com/api/v3
+    timeout-ms: 10000
+
+# 多用户登录
+tally:
+  # 令牌签名密钥：换了它，所有已签发的令牌立刻失效，所有人需要重新登录
+  jwt-secret: ${TALLY_JWT_SECRET:tally-local-dev-only-change-me}
+  # 令牌有效期，单位秒，604800 = 7 天
+  token-ttl: 604800
+  # 绑定博客账号：只读 Halo 的 Postgres，校验它写的密码，不往博客写任何东西
+  # 本地开发没有博客，关掉即可，登录自动走 Tally 自己的密码
+  halo:
+    enabled: ${TALLY_HALO_ENABLED:false}
+    url: ${TALLY_HALO_URL:jdbc:postgresql://127.0.0.1:5432/halo?connectTimeout=3&socketTimeout=5}
+    username: ${TALLY_HALO_USER:halo}
+    password: ${TALLY_HALO_PASSWORD:}

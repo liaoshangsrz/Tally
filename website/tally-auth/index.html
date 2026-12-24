@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Tally 授权</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+    background: #f2f3f7;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    color: #14161c;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 400px;
+    padding: 34px 24px 26px;
+    background: #fff;
+    border-radius: 26px;
+    box-shadow: 0 18px 50px rgba(20, 26, 46, 0.09), 0 2px 6px rgba(20, 26, 46, 0.04);
+  }
+
+  .card[hidden] { display: none; }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  .mark {
+    width: 62px;
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    border-radius: 19px;
+    background: linear-gradient(145deg, #4a7bf7, #3b6ef5);
+    box-shadow: 0 8px 20px rgba(59, 110, 245, 0.32);
+    font-size: 27px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.5px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.4px;
+    line-height: 1.4;
+  }
+
+  /* 已登录时把当前账号亮出来，让用户确认是把这个号给 Tally */
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 22px;
+    border-radius: 16px;
+    background: #f4f5f8;
+  }
+
+  .who .face {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    background: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    color: #3b6ef5;
+  }
+
+  .who .name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .who .tag {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: #8b90a0;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  button {
+    width: 100%;
+    height: 50px;
+    border: 0;
+    border-radius: 15px;
+    background: #3b6ef5;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+  }
+
+  button:active { transform: scale(0.985); }
+  button:disabled { opacity: 0.55; cursor: default; }
+
+  button.ghost {
+    background: #f4f5f8;
+    color: #4b5061;
+  }
+
+  button.ghost:active { background: #eceef4; }
+
+  @media (max-height: 580px) {
+    body { align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 博客已登录：只要一句同意 -->
+  <div class="card" id="confirm" hidden>
+    <div class="brand">
+      <div class="mark">B</div>
+      <h1>Tally 申请使用你的账号登录</h1>
+    </div>
+
+    <div class="who">
+      <div class="face" id="face">B</div>
+      <div>
+        <p class="name" id="whoName"></p>
+        <p class="tag">bambird 账号</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="ghost" id="deny">拒绝</button>
+      <button id="allow">允许</button>
+    </div>
+  </div>
+
+  <!-- 博客还没登录：去博客自己的登录页登一下 -->
+  <div class="card" id="signin" hidden>
+    <div class="brand">
+      <div class="mark">B</div>
+      <h1>请先登录 bambird 账号</h1>
+    </div>
+
+    <div class="stack">
+      <button id="open">打开登录页</button>
+      <button class="ghost" id="later">返回 Tally</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  /* 登录必须发生在博客自己的登录页，这里只负责判断和收尾 */
+  var LOGIN_PAGE = 'https://bambird.top/login?method=local';
+  var HOME = 'https://tally.bambird.top/';
+
+  var confirmCard = document.getElementById('confirm');
+  var signinCard = document.getElementById('signin');
+  var whoName = document.getElementById('whoName');
+  var face = document.getElementById('face');
+
+  var timer = null;
+
+  /* 直接问博客：这个接口未登录也会回 200，只是里面是 anonymousUser，
+     所以用账号名判断，比看状态码可靠 */
+  function ask() {
+    return fetch('/tally-signin/uc', {
+      credentials: 'include',
+      cache: 'no-store'
+    })
+      .then(function (r) {
+        if (r.status !== 200) return null;
+        return r.json();
+      })
+      .then(function (j) {
+        var u = j && j.user;
+        if (!u || !u.metadata) return null;
+        var name = u.metadata.name;
+        if (!name || name === 'anonymousUser') return null;
+        return {
+          login: name,
+          title: (u.spec && u.spec.displayName) || name
+        };
+      })
+      .catch(function () { return null; });
+  }
+
+  function showConfirm(who) {
+    whoName.textContent = who.title;
+    face.textContent = (who.title.charAt(0) || 'B').toUpperCase();
+    var tag = document.querySelector('.who .tag');
+    if (tag) tag.textContent = '@' + who.login;
+    signinCard.hidden = true;
+    confirmCard.hidden = false;
+  }
+
+  function showSignin() {
+    confirmCard.hidden = true;
+    signinCard.hidden = false;
+  }
+
+  function poll() {
+    if (timer) return;
+    timer = setInterval(function () {
+      ask().then(function (name) {
+        if (name) {
+          clearInterval(timer);
+          timer = null;
+          showConfirm(name);
+        }
+      });
+    }, 2000);
+  }
+
+  ask().then(function (name) {
+    if (name) {
+      showConfirm(name);
+    } else {
+      showSignin();
+      poll();
+    }
+  });
+
+  document.getElementById('allow').addEventListener('click', function () {
+    location.href = '/tally-signin/grant';
+  });
+
+  document.getElementById('deny').addEventListener('click', function () {
+    location.href = HOME;
+  });
+
+  /* 先去种一个短标记，登录成功后落到的用户中心看到它就会把浏览器送回来 */
+  document.getElementById('open').addEventListener('click', function () {
+    fetch('/tally-signin/entry', { credentials: 'include' })
+      .catch(function () {})
+      .finally(function () {
+        location.href = LOGIN_PAGE;
+      });
+  });
+
+  document.getElementById('later').addEventListener('click', function () {
+    location.href = HOME;
+  });
+
+  /* 从别的标签页登录完切回来，立刻再看一眼，不用等下一轮 */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (!confirmCard.hidden) return;
+    ask().then(function (name) {
+      if (name) {
+        clearInterval(timer);
+        timer = null;
+        showConfirm(name);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

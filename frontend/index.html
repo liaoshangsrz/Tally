@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f2f2f7">
+  <!-- 首帧之前就把深色定下来，别让暗色用户先看到一屏白 -->
+  <script>
+    (function () {
+      try {
+        var m = localStorage.getItem('tally.theme') || 'system'
+        var dark = m === 'dark' || (m === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        var tone = dark ? 'dark' : 'light'
+        document.documentElement.setAttribute('data-theme', tone)
+        document.documentElement.style.colorScheme = tone
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', dark ? '#000000' : '#f2f2f7')
+      } catch (e) {}
+    })()
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="Tally">
+  <meta name="description" content="Tally 是一款轻量记账应用：快速记一笔、预算与日历、账单统计、账户资产、攒钱计划和 AI 辅助记账，支持 bambird 账号登录。">
+  <link rel="canonical" href="https://tally.bambird.top/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tally" />
+  <meta property="og:title" content="Tally · 简单好用的个人记账本" />
+  <meta property="og:description" content="快速记账、预算管理、收支统计与攒钱计划，一个页面打理日常账单。" />
+  <meta property="og:url" content="https://tally.bambird.top/" />
+  <meta property="og:image" content="https://tally.bambird.top/og-image.png" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Tally · 简单好用的个人记账本" />
+  <meta name="twitter:description" content="快速记账、预算管理、收支统计与攒钱计划，一个页面打理日常账单。" />
+  <meta name="twitter:image" content="https://tally.bambird.top/og-image.png" />
+  <title>账单 · Tally</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

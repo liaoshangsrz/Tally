@@ -1,0 +1,22 @@
+# 构建产物
+backend/target/
+frontend/dist/
+frontend/node_modules/
+
+# 本地环境
+.idea/
+.vscode/
+*.iml
+.DS_Store
+logs/
+*.log
+
+# 本地运行数据与运行产物
+backend/data/
+backend/run/
+run/
+tally-www.tgz
+*.class
+frontend/public/icons/drawer/_raw/
+frontend/public/icons/acc/_gray/
+*.bak

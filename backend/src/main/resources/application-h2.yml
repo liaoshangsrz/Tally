@@ -1,0 +1,18 @@
+# 默认档：本机文件库，克隆下来直接跑，不需要装 MySQL
+# 数据落在 backend/data/ledger.mv.db，重启后端不会清空
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/ledger;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:db/schema-h2.sql
+      # 种子数据交给 SeedRunner：只在 category 为空（首次建库）时灌，之后不再覆盖

@@ -1,0 +1,16 @@
+# 换成真实数据库：--spring.profiles.active=mysql
+# 先建库：CREATE DATABASE ledger DEFAULT CHARSET utf8mb4;
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/ledger?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: root
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:db/schema-mysql.sql
+      data-locations: classpath:db/data-mysql.sql
+      # 已经有数据时改成 never，避免每次启动清空重灌
+      continue-on-error: true
