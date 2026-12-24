@@ -241,6 +241,16 @@ cd ../backend && mvn -q -DskipTests package
 - 图标使用 `public/icons/` 下的 WebP/PNG 资源；新增分类需同步 `src/data/categories.js` 和数据库种子脚本
 - 账本图标清单在 `src/utils/bookIcons.js`，更换图标替换 `public/icons/books/` 下的同名文件即可
 
+## 界面截图
+
+| 首页 | 记账面板 |
+| --- | --- |
+| ![首页](screenshots/01-首页.png) | ![记账面板](screenshots/02-记账面板.png) |
+
+| 侧边抽屉 | 桌面端面板 |
+| --- | --- |
+| ![侧边抽屉](screenshots/03-侧边抽屉.png) | ![桌面端面板](screenshots/04-桌面端面板.png) |
+
 ## 测试与文档
 
 - `TEST-REPORT.md`：接口测试与前端端到端测试记录
