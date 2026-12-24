@@ -1891,7 +1891,7 @@
     justify-content:center;flex-shrink:0;overflow:hidden;}
   .stp-crow-ic img{width:25px;height:25px;object-fit:contain;}
   .stp-crow-main{flex:1;min-width:0;}
-  .stp-crow-t{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
+  .stp-crow-t{display:flex;align-items:center;justify-content:space-between;gap:10px;}
   .stp-crow-t b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .stp-crow-t em{font-style:normal;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;flex-shrink:0;}
   .stp-crow-t em.in{color:var(--inc);}
@@ -1899,8 +1899,9 @@
     text-overflow:ellipsis;white-space:nowrap;}
   .stp-crow-cv{width:13px;height:13px;color:#c9ccd6;flex-shrink:0;}
   @media (min-width:620px){
+    .stp-cwrap{align-items:center;}
     .stp-csheet{width:min(468px,calc(100% - 32px));max-height:min(74vh,720px);border-radius:26px;
-      margin-bottom:max(24px,4vh);padding-bottom:16px;box-shadow:0 26px 70px rgba(12,16,28,.26);}
+      margin-bottom:0;padding-bottom:16px;box-shadow:0 26px 70px rgba(12,16,28,.26);}
   }
 
   /* ============ 预算日历 ============ */
