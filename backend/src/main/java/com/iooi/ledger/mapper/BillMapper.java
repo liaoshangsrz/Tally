@@ -124,6 +124,24 @@ public interface BillMapper {
         return insertRaw(bill);
     }
 
+    /** 导入专用：带 id 就保留原账单 ID，带 createdAt 就保留创建时间，缺省走自增/当前时间 */
+    @Insert("<script>"
+            + "INSERT INTO bill("
+            + "<if test='id != null'>id, </if>"
+            + "user_id, ledger_id, bill_date, bill_time, cat_key, cat_name, sub_key, sub_name, "
+            + "note, amount, account, in_budget, picture, tag, reimb, count_flow, created_at) VALUES("
+            + "<if test='id != null'>#{id}, </if>"
+            + "#{userId}, #{ledgerId}, #{billDate}, #{billTime}, #{catKey}, #{catName}, #{subKey}, #{subName}, "
+            + "#{note}, #{amount}, #{account}, #{inBudget}, #{picture}, #{tag}, #{reimb}, #{countFlow}, "
+            + "<choose><when test='createdAt != null'>#{createdAt}</when><otherwise>CURRENT_TIMESTAMP</otherwise></choose>)"
+            + "</script>")
+    int insertImportedRaw(Bill bill);
+
+    default int insertImported(Bill bill) {
+        bill.setUserId(UserContext.uid());
+        return insertImportedRaw(bill);
+    }
+
     @Update("UPDATE bill SET ledger_id = #{ledgerId}, bill_date = #{billDate}, bill_time = #{billTime}, "
             + "cat_key = #{catKey}, cat_name = #{catName}, sub_key = #{subKey}, sub_name = #{subName}, "
             + "note = #{note}, amount = #{amount}, account = #{account}, in_budget = #{inBudget}, "

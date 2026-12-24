@@ -6,22 +6,31 @@ import com.iooi.ledger.dto.CatGroup;
 import com.iooi.ledger.dto.MonthSummary;
 import com.iooi.ledger.entity.Bill;
 import com.iooi.ledger.entity.Category;
+import com.iooi.ledger.entity.Ledger;
 import com.iooi.ledger.mapper.AccountMapper;
 import com.iooi.ledger.mapper.BillMapper;
 import com.iooi.ledger.mapper.BudgetMapper;
 import com.iooi.ledger.mapper.CategoryMapper;
 import com.iooi.ledger.mapper.LedgerMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Connection;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +44,8 @@ public class BillService {
     private final AiParseRouter aiParseRouter;
     private final SettingService settingService;
     private final BudgetMapper budgetMapper;
+    private final TagService tagService;
+    private final JdbcTemplate jdbc;
 
     public List<Bill> list(int year, int month, Long ledgerId) {
         return billMapper.selectByMonth(year, month, ledgerService.normalize(ledgerId));
@@ -195,19 +206,58 @@ public class BillService {
     public Map<String, Object> importBills(List<Map<String, Object>> rows, Long ledgerId) {
         int ok = 0;
         int unmatched = 0;
+        int unmatchedLedger = 0;
+        int tagsCreated = 0;
+        boolean importedExplicitId = false;
         List<String> errors = new ArrayList<>();
         if (rows == null || rows.isEmpty()) {
             throw new BizException("文件里没有可导入的账单");
         }
-        /* 账本先校验一次：不存在就直接整批拒掉，不要一条条报错 */
-        long lid = ledgerId == null ? ledgerService.normalize(null) : ledgerService.require(ledgerId);
+        /* 目标账本先校验一次：不存在就直接整批拒掉，不要一条条报错 */
+        long fallbackLid = ledgerId == null ? ledgerService.normalize(null) : ledgerService.require(ledgerId);
+        List<Ledger> ledgers = ledgerService.list();
+        Map<Long, Long> ledgerById = new LinkedHashMap<>();
+        Map<String, Long> ledgerByName = new LinkedHashMap<>();
+        for (Ledger one : ledgers) {
+            ledgerById.put(one.getId(), one.getId());
+            if (one.getName() != null) ledgerByName.putIfAbsent(one.getName().trim(), one.getId());
+        }
+        Set<Long> seenIds = new HashSet<>();
         for (int i = 0; i < rows.size(); i++) {
             Map<String, Object> row = rows.get(i);
             try {
-                BillForm form = toForm(row, lid);
+                Object rawLedgerId = row.get("ledgerId");
+                Object rawLedgerName = row.get("ledgerName");
+                Object legacyLedger = row.get("ledger");
+                if (rawLedgerId == null && legacyLedger != null) {
+                    String lv = str(legacyLedger);
+                    if (!lv.isEmpty()) {
+                        if (lv.matches("-?\\d+")) rawLedgerId = lv;
+                        else if (rawLedgerName == null) rawLedgerName = lv;
+                    }
+                }
+                boolean hasLedgerHint = !str(rawLedgerId).isEmpty() || !str(rawLedgerName).isEmpty();
+                Long targetLedger = resolveLedger(rawLedgerId, rawLedgerName, ledgerById, ledgerByName);
+                if (targetLedger == null) {
+                    if (hasLedgerHint) unmatchedLedger++;
+                    targetLedger = fallbackLid;
+                }
+                BillForm form = toForm(row, targetLedger);
                 /* 账户名对不上账户表：不报错，按「不关联已有账户」存，单独计数给前端提示 */
                 if (!str(row.get("account")).isEmpty() && form.getAccount() == null) unmatched++;
-                create(form);
+                Bill bill = toBill(form);
+                Long billId = parseBillId(row.get("id"));
+                if (billId != null) {
+                    if (!seenIds.add(billId)) throw new BizException("账单 ID 重复：" + billId);
+                    if (billMapper.selectById(billId) != null) throw new BizException("账单 ID 已存在：" + billId);
+                    bill.setId(billId);
+                }
+                bill.setCreatedAt(parseCreatedAt(row.get("createdAt")));
+                billMapper.insertImported(bill);
+                if (billId != null) importedExplicitId = true;
+                if (bill.getTag() != null && !bill.getTag().isEmpty()) {
+                    tagsCreated += tagService.ensureFromBillTags(bill.getTag());
+                }
                 ok++;
             } catch (Exception e) {
                 String msg = e.getMessage() == null ? "格式不对" : e.getMessage();
@@ -218,12 +268,87 @@ public class BillService {
                 }
             }
         }
+        if (importedExplicitId) syncBillIdentity();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("ok", ok);
         result.put("fail", rows.size() - ok);
         result.put("unmatched", unmatched);
+        result.put("unmatchedLedger", unmatchedLedger);
+        result.put("tagsCreated", tagsCreated);
         result.put("errors", errors);
         return result;
+    }
+
+    private Long resolveLedger(Object rawId, Object rawName,
+                               Map<Long, Long> byId, Map<String, Long> byName) {
+        String sid = str(rawId);
+        if (!sid.isEmpty()) {
+            try {
+                long id = new BigDecimal(sid).longValueExact();
+                Long hit = byId.get(id);
+                if (hit != null) return hit;
+            } catch (Exception ignored) {
+                // id 不是数字就当没匹配上，再看名称
+            }
+        }
+        String name = str(rawName);
+        if (!name.isEmpty()) return byName.get(name);
+        return null;
+    }
+
+    private Long parseBillId(Object raw) {
+        String s = str(raw);
+        if (s.isEmpty()) return null;
+        try {
+            long id = new BigDecimal(s).longValueExact();
+            if (id <= 0) throw new NumberFormatException();
+            return id;
+        } catch (Exception e) {
+            throw new BizException("账单 ID 格式不对");
+        }
+    }
+
+    private LocalDateTime parseCreatedAt(Object raw) {
+        String s = str(raw);
+        if (s.isEmpty()) return null;
+        try {
+            return LocalDateTime.parse(s);
+        } catch (Exception ignored) {
+            // 再试常见写法
+        }
+        try {
+            return LocalDateTime.parse(s.replace(' ', 'T'));
+        } catch (Exception ignored) {
+            // 再试带时区或纯日期
+        }
+        try {
+            return OffsetDateTime.parse(s).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        } catch (Exception ignored) {
+            // 再试纯日期
+        }
+        try {
+            return LocalDate.parse(s).atStartOfDay();
+        } catch (Exception e) {
+            throw new BizException("创建时间格式不对");
+        }
+    }
+
+    /** 导入保留旧 id 后把自增序列推到 max(id)+1，避免 H2 里下一次正常记账撞号 */
+    private void syncBillIdentity() {
+        try {
+            Long max = jdbc.queryForObject("SELECT COALESCE(MAX(id), 0) FROM bill", Long.class);
+            long next = (max == null ? 0L : max) + 1;
+            try (Connection conn = jdbc.getDataSource().getConnection()) {
+                String db = String.valueOf(conn.getMetaData().getDatabaseProductName()).toLowerCase();
+                if (db.contains("h2")) {
+                    jdbc.execute("ALTER TABLE bill ALTER COLUMN id RESTART WITH " + next);
+                } else if (db.contains("mysql")) {
+                    jdbc.execute("ALTER TABLE bill AUTO_INCREMENT = " + next);
+                }
+            }
+        } catch (Exception ignored) {
+            // 序列推进失败不影响已导入数据，最坏情况只是之后自动 id 需要重试
+        }
     }
 
     private BillForm toForm(Map<String, Object> row, long ledgerId) {
@@ -241,7 +366,8 @@ public class BillService {
         f.setSubName(str(row.get("subName")));
         f.setNote(str(row.get("note")));
         f.setAccount(verifiedAccount(str(row.get("account"))));
-        f.setTag(str(row.get("tag")));
+        f.setTag(normalizeTags(row.get("tag")));
+        f.setPicture(str(row.get("picture")));
         BigDecimal amount;
         try {
             amount = new BigDecimal(str(row.get("amount")));
@@ -253,10 +379,35 @@ public class BillService {
         Object exp = row.get("expense");
         boolean expense = exp != null ? Boolean.parseBoolean(String.valueOf(exp)) : amount.signum() <= 0;
         f.setExpense(expense);
-        Object inB = row.get("inBudget");
-        f.setInBudget(inB == null || !"false".equalsIgnoreCase(String.valueOf(inB)));
+        f.setInBudget(flag(row.get("inBudget"), true));
+        f.setCountFlow(flag(row.get("countFlow"), true));
         f.setLedgerId(ledgerId);
         return f;
+    }
+
+    private boolean flag(Object raw, boolean def) {
+        if (raw == null) return def;
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty()) return def;
+        return !("false".equalsIgnoreCase(s) || "0".equals(s) || "否".equals(s));
+    }
+
+    private String normalizeTags(Object raw) {
+        Set<String> set = new LinkedHashSet<>();
+        collectTags(raw, set);
+        return String.join(",", set);
+    }
+
+    private void collectTags(Object raw, Set<String> out) {
+        if (raw == null) return;
+        if (raw instanceof Iterable<?>) {
+            for (Object one : (Iterable<?>) raw) collectTags(one, out);
+            return;
+        }
+        for (String part : String.valueOf(raw).split(",")) {
+            String t = part.trim();
+            if (!t.isEmpty()) out.add(t);
+        }
     }
 
     private String str(Object v) {

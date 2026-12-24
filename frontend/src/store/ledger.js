@@ -986,7 +986,10 @@ export function closeDtq() {
 /** 导入 JSON：走后端逐条校验，单条失败不影响整批，回 { ok, fail, errors } */
 export async function importBills(list) {
   const res = await api.importBills(list)
-  if (res && res.ok) await load(state.year, state.month)
+  if (res && res.ok) {
+    await load(state.year, state.month)
+    if (res.tagsCreated) await loadTags().catch(() => {})
+  }
   return res || { ok: 0, fail: 0, errors: [] }
 }
 

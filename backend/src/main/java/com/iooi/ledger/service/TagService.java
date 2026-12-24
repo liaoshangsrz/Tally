@@ -37,6 +37,24 @@ public class TagService {
         return tag;
     }
 
+    /** 导入账单时补建不存在的标签；超过长度限制的仍保留在账单文本里，不建管理项 */
+    @Transactional
+    public int ensureFromBillTags(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return 0;
+        int created = 0;
+        for (String item : raw.split(",")) {
+            String name = item.trim();
+            if (name.isEmpty() || name.length() > 8) continue;
+            if (tagMapper.selectByName(name) != null) continue;
+            Tag tag = new Tag();
+            tag.setName(name);
+            tag.setColor("#7B6CF6");
+            tagMapper.insert(tag);
+            created++;
+        }
+        return created;
+    }
+
     @Transactional
     public Tag update(Long id, Tag form) {
         Tag old = require(id);

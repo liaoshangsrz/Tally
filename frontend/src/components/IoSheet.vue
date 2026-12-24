@@ -58,6 +58,8 @@
           <div class="io-result" v-if="result">
             <div>成功 {{ result.ok }} 条，失败 {{ result.fail }} 条。</div>
             <div v-if="result.unmatched" class="io-warn">{{ result.unmatched }} 条的账户名在账户表里找不到，已按「不关联已有账户」存下</div>
+            <div v-if="result.unmatchedLedger" class="io-warn">{{ result.unmatchedLedger }} 条的所属账本找不到，已导入当前账本</div>
+            <div v-if="result.tagsCreated">已自动创建 {{ result.tagsCreated }} 个新标签</div>
             <div v-for="(e, i) in result.errors" :key="i" class="io-err">{{ e }}</div>
           </div>
         </div>
@@ -182,20 +184,29 @@ async function exportRange(kind) {
       download(`账单_${f}_${t}.csv`, '\uFEFF' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8')
       toast(`已导出 ${list.length} 条 CSV 账单`)
     } else {
-      const out = list.map((b) => ({
-        billDate: b.billDate,
-        billTime: b.billTime,
-        catKey: b.catKey,
-        catName: b.catName,
-        subKey: b.subKey,
-        subName: b.subName,
-        note: b.note,
-        amount: Math.abs(Number(b.amount)),
-        expense: Number(b.amount) < 0,
-        account: b.account,
-        tag: b.tag || '',
-        inBudget: b.inBudget !== 0 && b.inBudget !== false
-      }))
+      const out = list.map((b) => {
+        const lid = b.ledgerId || state.currentLedger
+        const ledger = state.ledgers.find((l) => l.id === lid)
+        return {
+          id: b.id,
+          ledgerId: lid,
+          ledgerName: ledger?.name || currentLedgerName.value,
+          billDate: b.billDate,
+          billTime: b.billTime,
+          catKey: b.catKey,
+          catName: b.catName,
+          subKey: b.subKey,
+          subName: b.subName,
+          note: b.note,
+          amount: Math.abs(Number(b.amount)),
+          expense: Number(b.amount) < 0,
+          account: b.account,
+          tag: b.tag || '',
+          inBudget: b.inBudget !== 0 && b.inBudget !== false,
+          countFlow: b.countFlow !== 0 && b.countFlow !== false,
+          createdAt: b.createdAt || ''
+        }
+      })
       download(`${currentLedgerName.value}-${f}_${t}.json`, JSON.stringify(out, null, 2), 'application/json')
       toast(`已导出 ${out.length} 条账单`)
     }
